@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {router} from "expo-router";
 import {Pressable, StyleSheet, Text, View} from "react-native";
-import type {RecordSummary} from "../features/records/mockRecords";
+import type {RecordSummary} from "../features/records/types";
 import {colors} from "../theme/colors";
 import {radius, spacing} from "../theme/spacing";
 
@@ -17,13 +17,12 @@ type RecordCardProps = {
 };
 
 export function RecordCard({record}: RecordCardProps) {
-  const {emotion} = record;
   const isDraft = record.status === "draft";
   const date = dateFormatter.format(new Date(record.occurredAt));
-  const result = emotion.after === null ? `${emotion.before}` : `${emotion.before} → ${emotion.after}`;
-  const accessibilityLabel = isDraft
-    ? `Rascunho de ${date}. ${record.situation}. ${emotion.name} em ${emotion.before}.`
-    : `Registro de ${date}. ${record.situation}. ${emotion.name} foi de ${emotion.before} para ${emotion.after}.`;
+  // Rascunho pode estar sem situação ou sem emoção: o cartão mostra só o que já foi preenchido.
+  const situation = record.situation || "Situação ainda não preenchida";
+  const emotionText = formatEmotion(record.emotion);
+  const accessibilityLabel = `${isDraft ? "Rascunho" : "Registro"} de ${date}. ${asSentence(situation)} ${describeEmotion(record.emotion)}`;
 
   return (
     <Pressable
@@ -41,20 +40,49 @@ export function RecordCard({record}: RecordCardProps) {
         )}
       </View>
 
-      <Text style={styles.situation} numberOfLines={2}>
-        {record.situation}
+      <Text style={[styles.situation, !record.situation && styles.situationEmpty]} numberOfLines={2}>
+        {situation}
       </Text>
 
       <View style={styles.row}>
-        <View style={[styles.emotion, isDraft && styles.emotionDraft]}>
-          <Text style={[styles.emotionText, isDraft && styles.emotionTextDraft]}>
-            {emotion.name} {result}
-          </Text>
-        </View>
+        {emotionText ? (
+          <View style={[styles.emotion, isDraft && styles.emotionDraft]}>
+            <Text style={[styles.emotionText, isDraft && styles.emotionTextDraft]}>{emotionText}</Text>
+          </View>
+        ) : (
+          <View />
+        )}
         <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
       </View>
     </Pressable>
   );
+}
+
+// "Ansiedade 85 → 40", "Vergonha 75" ou só "Medo", conforme o que já foi preenchido.
+function formatEmotion(emotion: RecordSummary["emotion"]) {
+  if (emotion === null) {
+    return null;
+  }
+  if (emotion.before === null) {
+    return emotion.name;
+  }
+  return emotion.after === null ? `${emotion.name} ${emotion.before}` : `${emotion.name} ${emotion.before} → ${emotion.after}`;
+}
+
+// Põe ponto final só se o texto ainda não terminar com pontuação, para o leitor de tela não ler "..".
+function asSentence(text: string) {
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
+}
+
+// A mesma informação em frase, para o leitor de tela.
+function describeEmotion(emotion: RecordSummary["emotion"]) {
+  if (emotion === null) {
+    return "Emoção ainda não escolhida.";
+  }
+  if (emotion.before === null) {
+    return `${emotion.name}.`;
+  }
+  return emotion.after === null ? `${emotion.name} em ${emotion.before}.` : `${emotion.name} foi de ${emotion.before} para ${emotion.after}.`;
 }
 
 const styles = StyleSheet.create({
@@ -93,6 +121,10 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 16,
     lineHeight: 22,
+  },
+  situationEmpty: {
+    color: colors.textMuted,
+    fontStyle: "italic",
   },
   emotion: {
     paddingHorizontal: 10,

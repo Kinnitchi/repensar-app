@@ -5,7 +5,7 @@ import {PrimaryButton} from "../../components/PrimaryButton";
 import {SectionCard} from "../../components/SectionCard";
 import {DISTORTIONS} from "../../features/distortions/distortions";
 import {EMOTIONS} from "../../features/records/emotions";
-import {MOCK_RECORD_DETAILS} from "../../features/records/mockRecordDetails";
+import {useRecordDetail} from "../../features/records/hooks";
 import {colors} from "../../theme/colors";
 import {radius, spacing} from "../../theme/spacing";
 
@@ -19,18 +19,18 @@ const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
 
 export default function RecordDetailScreen() {
   const {id} = useLocalSearchParams<{id: string}>();
-  // Temporário: na etapa do banco, o registro vem do SQLite pelo id.
-  const record = MOCK_RECORD_DETAILS.find((item) => item.id === id);
+  // Busca o registro no banco pelo id da rota. undefined = carregando, null = não existe.
+  const {data: record, error} = useRecordDetail(id);
 
-  if (!record) {
-    return (
-      <View style={styles.notFound}>
-        <Ionicons name="document-text-outline" size={32} color={colors.textMuted} />
-        <Text style={styles.notFoundTitle}>Não encontramos esse registro</Text>
-        <Text style={styles.notFoundText}>Ele pode ter sido apagado. Seus registros ficam na tela inicial.</Text>
-        <PrimaryButton title="Ver registros" onPress={() => router.navigate("/")} />
-      </View>
-    );
+  if (error) {
+    return <Missing title="Não foi possível abrir esse registro" text="Feche e abra o app de novo. Seus registros continuam guardados no aparelho." />;
+  }
+  if (record === undefined) {
+    // A consulta costuma levar milissegundos, então não vale mostrar um carregando que só piscaria.
+    return null;
+  }
+  if (record === null) {
+    return <Missing title="Não encontramos esse registro" text="Ele pode ter sido apagado. Seus registros ficam na tela inicial." />;
   }
 
   const emotionName = EMOTIONS.find((emotion) => emotion.id === record.emotionId)?.name ?? "Emoção";
@@ -127,6 +127,17 @@ export default function RecordDetailScreen() {
         <Answer text={reevaluationText(emotionName, before, after)} />
       </SectionCard>
     </ScrollView>
+  );
+}
+
+function Missing({title, text}: {title: string; text: string}) {
+  return (
+    <View style={styles.notFound}>
+      <Ionicons name="document-text-outline" size={32} color={colors.textMuted} />
+      <Text style={styles.notFoundTitle}>{title}</Text>
+      <Text style={styles.notFoundText}>{text}</Text>
+      <PrimaryButton title="Ver registros" onPress={() => router.navigate("/")} />
+    </View>
   );
 }
 

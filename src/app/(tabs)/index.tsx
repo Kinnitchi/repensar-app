@@ -3,22 +3,23 @@ import {router} from "expo-router";
 import {FlatList, StyleSheet, Text, View} from "react-native";
 import {PrimaryButton} from "../../components/PrimaryButton";
 import {RecordCard} from "../../components/RecordCard";
-import {MOCK_RECORDS, type RecordSummary} from "../../features/records/mockRecords";
+import {useRecordSummaries} from "../../features/records/hooks";
 import {colors} from "../../theme/colors";
 import {radius, spacing} from "../../theme/spacing";
 
 export default function RecordsScreen() {
-  // Para ver o estado vazio, troque MOCK_RECORDS por [] nesta linha.
-  const records: RecordSummary[] = MOCK_RECORDS;
+  // Vem do banco. Fica undefined só no instante em que a consulta está rodando.
+  const {data: records, error} = useRecordSummaries();
 
   return (
     <FlatList
-      data={records}
+      data={records ?? []}
       keyExtractor={(record) => record.id}
       renderItem={({item}) => <RecordCard record={item} />}
       ItemSeparatorComponent={Separator}
-      ListHeaderComponent={<ListHeader hasRecords={records.length > 0} />}
-      ListEmptyComponent={EmptyRecords}
+      ListHeaderComponent={<ListHeader hasRecords={(records?.length ?? 0) > 0} />}
+      // Erro, lista vazia de verdade, ou nada enquanto carrega (para o "Nenhum registro ainda" não piscar).
+      ListEmptyComponent={error ? <LoadError /> : records ? <EmptyRecords /> : undefined}
       contentContainerStyle={styles.content}
     />
   );
@@ -49,6 +50,15 @@ function EmptyRecords() {
       <Text style={styles.emptyText}>
         Quando algo mexer com você, toque em &quot;Novo registro&quot;. Dá para começar com duas linhas e terminar depois, com calma.
       </Text>
+    </View>
+  );
+}
+
+function LoadError() {
+  return (
+    <View style={styles.empty}>
+      <Text style={styles.emptyTitle}>Não foi possível carregar seus registros</Text>
+      <Text style={styles.emptyText}>Feche e abra o app de novo. Seus registros continuam guardados no aparelho.</Text>
     </View>
   );
 }
