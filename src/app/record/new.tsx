@@ -1,6 +1,7 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import {router} from "expo-router";
 import {useState} from "react";
-import {KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View} from "react-native";
+import {KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {Chip} from "../../components/Chip";
 import {PrimaryButton} from "../../components/PrimaryButton";
@@ -10,7 +11,7 @@ import {DISTORTIONS} from "../../features/distortions/distortions";
 import {EMOTIONS} from "../../features/records/emotions";
 import {IntensityPicker} from "../../features/records/IntensityPicker";
 import {EMPTY_DRAFT, type RecordDraft} from "../../features/records/recordDraft";
-import {RECORD_STEPS} from "../../features/records/recordSteps";
+import {missingSteps, RECORD_STEPS} from "../../features/records/recordSteps";
 import {StepProgress} from "../../features/records/StepProgress";
 import {colors} from "../../theme/colors";
 import {radius, spacing} from "../../theme/spacing";
@@ -23,6 +24,8 @@ export default function NewRecordScreen() {
   const isFirst = step === 0;
   const isLast = step === RECORD_STEPS.length - 1;
   const current = RECORD_STEPS[step];
+  // O Zod confere o rascunho a cada mudança e diz quais passos ainda faltam para concluir.
+  const missing = missingSteps(draft);
 
   // Junta só os campos que mudaram com o resto do rascunho.
   function update(changes: Partial<RecordDraft>) {
@@ -59,7 +62,7 @@ export default function NewRecordScreen() {
           <Text style={styles.description}>{current.description}</Text>
         </View>
 
-        <StepContent step={step} draft={draft} onChange={update} />
+        <StepContent step={step} draft={draft} onChange={update} missing={missing} onGoToStep={setStep} />
       </ScrollView>
 
       <View style={[styles.footer, {paddingBottom: insets.bottom + spacing.md}]}>
@@ -78,9 +81,11 @@ type StepContentProps = {
   step: number;
   draft: RecordDraft;
   onChange: (changes: Partial<RecordDraft>) => void;
+  missing: number[];
+  onGoToStep: (step: number) => void;
 };
 
-function StepContent({step, draft, onChange}: StepContentProps) {
+function StepContent({step, draft, onChange, missing, onGoToStep}: StepContentProps) {
   const emotionName = EMOTIONS.find((emotion) => emotion.id === draft.emotionId)?.name;
 
   switch (step) {
@@ -193,9 +198,44 @@ function StepContent({step, draft, onChange}: StepContentProps) {
               </Text>
             </View>
           ) : null}
+          <MissingSteps missing={missing} onGoToStep={onGoToStep} />
         </View>
       );
   }
+}
+
+// No último passo: o que ainda falta para o registro ficar completo, com atalho para voltar a cada passo.
+function MissingSteps({missing, onGoToStep}: {missing: number[]; onGoToStep: (step: number) => void}) {
+  if (missing.length === 0) {
+    return (
+      <View style={styles.completeRow}>
+        <Ionicons name="checkmark-circle" size={20} color={colors.secondaryDark} />
+        <Text style={styles.completeText}>Tudo preenchido. Pode concluir.</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.missing}>
+      <Text style={styles.groupLabel}>Para o registro ficar completo, falta:</Text>
+      <View style={styles.chips}>
+        {missing.map((index) => (
+          <Pressable
+            key={index}
+            accessibilityRole="button"
+            accessibilityLabel={`Voltar ao passo ${index + 1}: ${RECORD_STEPS[index].title}`}
+            hitSlop={4}
+            onPress={() => onGoToStep(index)}
+            style={({pressed}) => [styles.missingStep, pressed && styles.pressed]}
+          >
+            <Text style={styles.missingStepText}>{RECORD_STEPS[index].title}</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.primaryDark} />
+          </Pressable>
+        ))}
+      </View>
+      <Text style={styles.groupHint}>Distorções e evidências são opcionais.</Text>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -246,6 +286,43 @@ const styles = StyleSheet.create({
     backgroundColor: colors.secondarySoft,
   },
   resultText: {
+    color: colors.secondaryDark,
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  missing: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  missingStep: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    minHeight: 40,
+    paddingHorizontal: spacing.sm + spacing.xs,
+    borderRadius: radius.full,
+    borderWidth: 1,
+    borderColor: colors.outline,
+    backgroundColor: colors.surface,
+  },
+  missingStepText: {
+    color: colors.primaryDark,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  completeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  completeText: {
     color: colors.secondaryDark,
     fontSize: 15,
     fontWeight: "600",
