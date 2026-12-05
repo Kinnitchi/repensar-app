@@ -52,3 +52,16 @@ export const EMPTY_DRAFT: RecordDraft = {
   alternativeThought: "",
   intensityAfter: null,
 };
+
+// true quando nada foi preenchido ainda (campo só com espaços conta como vazio). Rascunho vazio não é salvo.
+export function isEmptyDraft(draft: RecordDraft) {
+  return Object.values(draft).every((value) => {
+    if (Array.isArray(value)) {
+      return value.length === 0;
+    }
+    if (typeof value === "string") {
+      return value.trim() === "";
+    }
+    return value === null;
+  });
+}

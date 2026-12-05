@@ -1,4 +1,5 @@
 import type {SQLiteDatabase} from "expo-sqlite";
+import {completedRecordSchema, recordDraftSchema, type RecordDraft} from "./recordDraft";
 import type {RecordDetail, RecordStatus, RecordSummary} from "./types";
 
 // Repositório: o único lugar do app que escreve SQL de registros.
@@ -80,4 +81,70 @@ export async function getRecordDetail(db: SQLiteDatabase, id: string): Promise<R
     alternativeThought: row.alternative_thought,
     intensityAfter: row.intensity_after,
   };
+}
+
+type SaveRecordInput = {
+  id: string;
+  occurredAt: string;
+  draft: RecordDraft;
+  // true só quando a pessoa toca em Concluir. Os salvamentos automáticos do caminho guardam como rascunho.
+  finish: boolean;
+};
+
+// Grava o registro: cria se o id ainda não existe e atualiza se já existe. Devolve o status com que ele ficou.
+export async function saveRecord(db: SQLiteDatabase, {id, occurredAt, draft, finish}: SaveRecordInput): Promise<RecordStatus> {
+  // parse lança erro se algo estiver fora das regras do rascunho: dado inválido nunca chega ao banco.
+  const valid = recordDraftSchema.parse(draft);
+  // Só vira "concluído" quando a pessoa pede e o Zod aprova o registro completo. Faltando algo, fica como rascunho.
+  const status: RecordStatus = finish && completedRecordSchema.safeParse(valid).success ? "completed" : "draft";
+  const now = new Date().toISOString();
+
+  // Transação exclusiva: o registro e as distorções dele são gravados juntos, ou nada é gravado.
+  // Dentro dela, toda consulta usa o txn, não o db.
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    // "Upsert": INSERT normal e, se o id já existir (ON CONFLICT), atualiza a linha.
+    // occurred_at e created_at ficam como na primeira gravação; o resto é atualizado.
+    await txn.runAsync(
+      `INSERT INTO thought_record (
+        id, occurred_at, status, situation, emotion_id, intensity_before, automatic_thought,
+        evidence_for, evidence_against, alternative_thought, intensity_after, created_at, updated_at
+      ) VALUES (
+        $id, $occurredAt, $status, $situation, $emotionId, $intensityBefore, $automaticThought,
+        $evidenceFor, $evidenceAgainst, $alternativeThought, $intensityAfter, $now, $now
+      )
+      ON CONFLICT (id) DO UPDATE SET
+        status = excluded.status,
+        situation = excluded.situation,
+        emotion_id = excluded.emotion_id,
+        intensity_before = excluded.intensity_before,
+        automatic_thought = excluded.automatic_thought,
+        evidence_for = excluded.evidence_for,
+        evidence_against = excluded.evidence_against,
+        alternative_thought = excluded.alternative_thought,
+        intensity_after = excluded.intensity_after,
+        updated_at = excluded.updated_at`,
+      {
+        $id: id,
+        $occurredAt: occurredAt,
+        $status: status,
+        $situation: valid.situation,
+        $emotionId: valid.emotionId,
+        $intensityBefore: valid.intensityBefore,
+        $automaticThought: valid.automaticThought,
+        $evidenceFor: valid.evidenceFor,
+        $evidenceAgainst: valid.evidenceAgainst,
+        $alternativeThought: valid.alternativeThought,
+        $intensityAfter: valid.intensityAfter,
+        $now: now,
+      }
+    );
+
+    // Distorções: mais simples do que comparar o que mudou é apagar as ligações antigas e gravar as atuais.
+    await txn.runAsync("DELETE FROM record_distortion WHERE record_id = ?", id);
+    for (const distortionId of valid.distortionIds) {
+      await txn.runAsync("INSERT INTO record_distortion (record_id, distortion_id) VALUES (?, ?)", id, distortionId);
+    }
+  });
+
+  return status;
 }

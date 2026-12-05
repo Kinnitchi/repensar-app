@@ -60,6 +60,10 @@ export default function RecordDetailScreen() {
         ) : null}
 
         {relief !== null && relief > 0 ? <Text style={styles.relief}>Ficou {relief} pontos mais leve depois de repensar.</Text> : null}
+
+        {record.status === "draft" ? (
+          <PrimaryButton title="Continuar registro" icon="create-outline" onPress={() => router.push({pathname: "/record/new", params: {id: record.id}})} />
+        ) : null}
       </View>
 
       <SectionCard title="Situação">
