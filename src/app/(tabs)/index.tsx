@@ -6,6 +6,7 @@ import {RecordCard} from "../../components/RecordCard";
 import {useRecordSummaries} from "../../features/records/hooks";
 import {colors} from "../../theme/colors";
 import {radius, spacing} from "../../theme/spacing";
+import {typography} from "../../theme/typography";
 
 export default function RecordsScreen() {
   // Vem do banco. Fica undefined só no instante em que a consulta está rodando.
@@ -73,9 +74,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   greeting: {
+    ...typography.display,
     color: colors.text,
-    fontSize: 26,
-    fontWeight: "700",
   },
   subtitle: {
     color: colors.textMuted,

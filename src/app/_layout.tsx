@@ -1,3 +1,4 @@
+import {Fraunces_600SemiBold, useFonts} from "@expo-google-fonts/fraunces";
 import {Stack} from "expo-router";
 import {SQLiteProvider} from "expo-sqlite";
 import {StatusBar} from "expo-status-bar";
@@ -8,6 +9,14 @@ import {DATABASE_NAME, initDatabase} from "../db/database";
 import {colors} from "../theme/colors";
 
 export default function RootLayout() {
+  // Carrega a Fraunces antes de mostrar as telas, para o título não nascer numa fonte e "pular" para outra.
+  // Se o carregamento falhar, o app segue com a fonte do sistema em vez de ficar preso no carregamento.
+  const [fontsLoaded, fontError] = useFonts({Fraunces_600SemiBold});
+
+  if (!fontsLoaded && !fontError) {
+    return <LoadingScreen message="Preparando seus dados" />;
+  }
+
   return (
     // O SQLiteProvider abre o banco e roda o initDatabase (migrations e seeds) antes de mostrar qualquer tela.
     // Com useSuspense, enquanto isso não termina, o React mostra o fallback do Suspense.
