@@ -1,21 +1,24 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {router} from "expo-router";
-import {Pressable, StyleSheet, Text} from "react-native";
+import {StyleSheet, Text} from "react-native";
 import {colors} from "../theme/colors";
+import {elevation} from "../theme/elevation";
 import {radius, spacing} from "../theme/spacing";
+import {PressableScale} from "./PressableScale";
 
 export function HelpButton() {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel="Ajuda: contatos do CVV e do SAMU"
+      // O botão tem 34 de altura; hitSlop leva a área de toque para perto de 50.
       hitSlop={8}
       onPress={() => router.push("/help")}
-      style={({pressed}) => [styles.button, pressed && styles.pressed]}
+      style={styles.button}
     >
       <Ionicons name="help-buoy-outline" size={18} color={colors.primaryDark} />
       <Text style={styles.label}>Ajuda</Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -23,16 +26,12 @@ const styles = StyleSheet.create({
   button: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.xs,
-    paddingVertical: 6,
+    gap: spacing.xs + 1,
+    minHeight: 34,
     paddingHorizontal: 12,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.surface,
-  },
-  pressed: {
-    opacity: 0.7,
+    boxShadow: elevation.pill,
   },
   label: {
     color: colors.primaryDark,

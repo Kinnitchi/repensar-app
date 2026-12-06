@@ -1,72 +1,97 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {router} from "expo-router";
-import {Pressable, StyleSheet, Text, View} from "react-native";
+import {StyleSheet, Text, View} from "react-native";
+import {formatDraftDate, formatTime} from "../features/records/groupRecords";
+import {IntensityMeter} from "../features/records/IntensityMeter";
 import type {RecordSummary} from "../features/records/types";
 import {colors} from "../theme/colors";
+import {elevation} from "../theme/elevation";
 import {radius, spacing} from "../theme/spacing";
-
-const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-});
+import {tabularNums, typography} from "../theme/typography";
+import {PressableScale} from "./PressableScale";
 
 type RecordCardProps = {
   record: RecordSummary;
 };
 
+// Cartão de um registro na tela inicial. Sem borda sólida e sem seta: a sombra em camadas mostra que é um
+// objeto tocável, e o cartão inteiro responde ao toque.
+// Registro concluído abre o detalhe. Rascunho abre direto o assistente, no ponto em que parou.
 export function RecordCard({record}: RecordCardProps) {
   const isDraft = record.status === "draft";
-  const date = dateFormatter.format(new Date(record.occurredAt));
+  const occurredAt = new Date(record.occurredAt);
+  // Concluído fica dentro da seção do dia, então mostra só a hora. Rascunho fica na seção própria e diz o dia.
+  const date = isDraft ? formatDraftDate(occurredAt) : formatTime(occurredAt);
   // Rascunho pode estar sem situação ou sem emoção: o cartão mostra só o que já foi preenchido.
   const situation = record.situation || "Situação ainda não preenchida";
-  const emotionText = formatEmotion(record.emotion);
-  const accessibilityLabel = `${isDraft ? "Rascunho" : "Registro"} de ${date}. ${asSentence(situation)} ${describeEmotion(record.emotion)}`;
+  const accessibilityLabel = `${isDraft ? "Rascunho" : "Registro"}, ${date}. ${asSentence(situation)} ${describeEmotion(record.emotion)}`;
+
+  function open() {
+    if (isDraft) {
+      router.push({pathname: "/record/new", params: {id: record.id}});
+    } else {
+      router.push({pathname: "/record/[id]", params: {id: record.id}});
+    }
+  }
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      onPress={() => router.push({pathname: "/record/[id]", params: {id: record.id}})}
-      style={({pressed}) => [styles.card, pressed && styles.pressed]}
+      accessibilityHint={isDraft ? "Continua o registro de onde parou" : "Abre o registro"}
+      onPress={open}
+      style={styles.card}
     >
-      <View style={styles.row}>
+      {isDraft ? (
+        <View style={styles.draftTop}>
+          <View style={styles.draftDot} />
+          <Text style={styles.draftLabel}>Rascunho</Text>
+          <Text style={styles.date}>· {date}</Text>
+        </View>
+      ) : (
         <Text style={styles.date}>{date}</Text>
-        {isDraft && (
-          <View style={styles.draftBadge}>
-            <Text style={styles.draftText}>Rascunho</Text>
-          </View>
-        )}
-      </View>
+      )}
 
       <Text style={[styles.situation, !record.situation && styles.situationEmpty]} numberOfLines={2}>
         {situation}
       </Text>
 
-      <View style={styles.row}>
-        {emotionText ? (
-          <View style={[styles.emotion, isDraft && styles.emotionDraft]}>
-            <Text style={[styles.emotionText, isDraft && styles.emotionTextDraft]}>{emotionText}</Text>
-          </View>
-        ) : (
-          <View />
-        )}
-        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-      </View>
-    </Pressable>
+      {isDraft ? <DraftFooter emotion={record.emotion} /> : <CompletedFooter emotion={record.emotion} />}
+    </PressableScale>
   );
 }
 
-// "Ansiedade 85 → 40", "Vergonha 75" ou só "Medo", conforme o que já foi preenchido.
-function formatEmotion(emotion: RecordSummary["emotion"]) {
+// Concluído: o medidor de antes e depois. Se faltar algum número (dado antigo), mostra só o nome da emoção.
+function CompletedFooter({emotion}: {emotion: RecordSummary["emotion"]}) {
   if (emotion === null) {
     return null;
   }
-  if (emotion.before === null) {
-    return emotion.name;
+  if (emotion.before === null || emotion.after === null) {
+    return <Text style={styles.emotionName}>{emotion.name}</Text>;
   }
-  return emotion.after === null ? `${emotion.name} ${emotion.before}` : `${emotion.name} ${emotion.before} → ${emotion.after}`;
+  return (
+    <View style={styles.meter}>
+      <IntensityMeter emotion={emotion.name} before={emotion.before} after={emotion.after} />
+    </View>
+  );
+}
+
+// Rascunho: o que já tem de emoção e o convite para continuar.
+function DraftFooter({emotion}: {emotion: RecordSummary["emotion"]}) {
+  return (
+    <View style={styles.draftFooter}>
+      {emotion !== null && (
+        <Text style={styles.emotionName}>
+          {emotion.name}
+          {emotion.before !== null && <Text style={styles.emotionValue}> {emotion.before}</Text>}
+        </Text>
+      )}
+      <View style={styles.continue}>
+        <Text style={styles.continueText}>Continuar</Text>
+        <Ionicons name="arrow-forward" size={14} color={colors.primaryDark} />
+      </View>
+    </View>
+  );
 }
 
 // Põe ponto final só se o texto ainda não terminar com pontuação, para o leitor de tela não ler "..".
@@ -90,57 +115,67 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.md,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.surface,
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    boxShadow: elevation.card,
   },
   date: {
+    ...typography.caption,
+    ...tabularNums,
     color: colors.textMuted,
-    fontSize: 13,
   },
-  draftBadge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
+  draftTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  draftDot: {
+    width: 6,
+    height: 6,
     borderRadius: radius.full,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.accent,
   },
-  draftText: {
+  draftLabel: {
+    ...typography.label,
     color: colors.accentDark,
-    fontSize: 12,
-    fontWeight: "600",
   },
   situation: {
+    ...typography.body,
     color: colors.text,
-    fontSize: 16,
-    lineHeight: 22,
   },
   situationEmpty: {
     color: colors.textMuted,
     fontStyle: "italic",
   },
-  emotion: {
-    paddingHorizontal: 10,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
-    backgroundColor: colors.secondarySoft,
+  meter: {
+    marginTop: spacing.xs + 2,
   },
-  emotionDraft: {
-    backgroundColor: colors.background,
+  emotionName: {
+    ...typography.label,
+    color: colors.text,
   },
-  emotionText: {
-    color: colors.secondaryDark,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  emotionTextDraft: {
+  emotionValue: {
+    ...typography.caption,
+    ...tabularNums,
     color: colors.textMuted,
+  },
+  draftFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: spacing.xs,
+    paddingTop: spacing.sm + spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+  continue: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    marginLeft: "auto",
+  },
+  continueText: {
+    ...typography.label,
+    fontSize: 14,
+    color: colors.primaryDark,
   },
 });
