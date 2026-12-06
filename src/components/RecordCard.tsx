@@ -1,9 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {router} from "expo-router";
-import {Pressable, StyleSheet, Text, View} from "react-native";
+import {StyleSheet, Text, View} from "react-native";
 import type {RecordSummary} from "../features/records/types";
 import {colors} from "../theme/colors";
 import {radius, spacing} from "../theme/spacing";
+import {PressableScale} from "./PressableScale";
 
 const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
   day: "numeric",
@@ -25,11 +26,11 @@ export function RecordCard({record}: RecordCardProps) {
   const accessibilityLabel = `${isDraft ? "Rascunho" : "Registro"} de ${date}. ${asSentence(situation)} ${describeEmotion(record.emotion)}`;
 
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={() => router.push({pathname: "/record/[id]", params: {id: record.id}})}
-      style={({pressed}) => [styles.card, pressed && styles.pressed]}
+      style={styles.card}
     >
       <View style={styles.row}>
         <Text style={styles.date}>{date}</Text>
@@ -54,7 +55,7 @@ export function RecordCard({record}: RecordCardProps) {
         )}
         <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -93,9 +94,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-  },
-  pressed: {
-    opacity: 0.85,
   },
   row: {
     flexDirection: "row",

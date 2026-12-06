@@ -1,6 +1,8 @@
-import {Pressable, StyleSheet, Text} from "react-native";
+import {StyleSheet, Text} from "react-native";
 import {colors} from "../theme/colors";
 import {radius, spacing} from "../theme/spacing";
+import {typography} from "../theme/typography";
+import {PressableScale} from "./PressableScale";
 
 type SecondaryButtonProps = {
   title: string;
@@ -10,15 +12,15 @@ type SecondaryButtonProps = {
 
 export function SecondaryButton({title, onPress, disabled = false}: SecondaryButtonProps) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityState={{disabled}}
       disabled={disabled}
       onPress={onPress}
-      style={({pressed}) => [styles.button, pressed && styles.pressed, disabled && styles.disabled]}
+      style={[styles.button, disabled && styles.disabled]}
     >
       <Text style={styles.title}>{title}</Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -33,15 +35,11 @@ const styles = StyleSheet.create({
     borderColor: colors.primaryDark,
     backgroundColor: colors.surface,
   },
-  pressed: {
-    opacity: 0.7,
-  },
   disabled: {
     opacity: 0.45,
   },
   title: {
+    ...typography.button,
     color: colors.primaryDark,
-    fontSize: 16,
-    fontWeight: "600",
   },
 });
