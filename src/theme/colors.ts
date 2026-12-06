@@ -16,4 +16,9 @@ export const colors = {
   accentDark: "#A3462B", // texto sobre o coral claro
   text: "#1E2130", // quase preto azulado: títulos e textos
   textMuted: "#5D6275", // textos secundários
+  primarySoft: "#ECEBFD", // fundo da aba ativa na barra de abas
+  divider: "#F0F0F5", // linha fina dentro de cartões
+  track: "#EDEDF4", // trilho vazio do medidor de intensidade
+  meterBefore: "rgba(108, 197, 168, 0.35)", // medidor: até onde a emoção ia antes (verde-menta translúcido)
+  meterAfter: "#3FA585", // medidor: onde a emoção ficou depois, quando baixou
 } as const;
