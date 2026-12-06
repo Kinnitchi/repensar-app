@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {router} from "expo-router";
 import {StyleSheet, Text, View} from "react-native";
+import {formatDraftDate, formatTime} from "../features/records/groupRecords";
 import {IntensityMeter} from "../features/records/IntensityMeter";
 import type {RecordSummary} from "../features/records/types";
 import {colors} from "../theme/colors";
@@ -8,13 +9,6 @@ import {elevation} from "../theme/elevation";
 import {radius, spacing} from "../theme/spacing";
 import {tabularNums, typography} from "../theme/typography";
 import {PressableScale} from "./PressableScale";
-
-const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-});
 
 type RecordCardProps = {
   record: RecordSummary;
@@ -25,10 +19,12 @@ type RecordCardProps = {
 // Registro concluído abre o detalhe. Rascunho abre direto o assistente, no ponto em que parou.
 export function RecordCard({record}: RecordCardProps) {
   const isDraft = record.status === "draft";
-  const date = dateFormatter.format(new Date(record.occurredAt));
+  const occurredAt = new Date(record.occurredAt);
+  // Concluído fica dentro da seção do dia, então mostra só a hora. Rascunho fica na seção própria e diz o dia.
+  const date = isDraft ? formatDraftDate(occurredAt) : formatTime(occurredAt);
   // Rascunho pode estar sem situação ou sem emoção: o cartão mostra só o que já foi preenchido.
   const situation = record.situation || "Situação ainda não preenchida";
-  const accessibilityLabel = `${isDraft ? "Rascunho" : "Registro"} de ${date}. ${asSentence(situation)} ${describeEmotion(record.emotion)}`;
+  const accessibilityLabel = `${isDraft ? "Rascunho" : "Registro"}, ${date}. ${asSentence(situation)} ${describeEmotion(record.emotion)}`;
 
   function open() {
     if (isDraft) {
