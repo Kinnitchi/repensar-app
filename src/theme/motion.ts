@@ -17,9 +17,16 @@ export const easings = {
 };
 
 export const durations = {
-  press: 120, // retorno do toque em botões e cartões (fase 2)
-  layout: 200, // a lista abrindo espaço quando chega um registro novo (fase 6)
-  enter: 240, // entrada da saudação ao abrir o app (fase 6)
+  press: 120, // retorno do toque em botões e cartões
+  enter: 220, // entrada da saudação ao abrir o app e do estado vazio
+} as const;
+
+// Atrasos da entrada da saudação. Escalonados e não uniformes: o título vai primeiro e anda mais,
+// o resto vem logo atrás e anda menos. Termina em 300ms (80 + 220), então não segura ninguém.
+export const enterDelays = {
+  title: 0,
+  subtitle: 50,
+  cta: 80,
 } as const;
 
 // Quanto um botão ou cartão encolhe enquanto o dedo está nele. Sutil de propósito: entre 0.95 e 0.98.

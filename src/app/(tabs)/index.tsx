@@ -1,15 +1,18 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {router} from "expo-router";
-import {useMemo, useState} from "react";
+import {useEffect, useMemo, useState} from "react";
 import {SectionList, StyleSheet, Text, View, type LayoutChangeEvent} from "react-native";
 import Animated, {
   Extrapolation,
   interpolate,
+  ReduceMotion,
   useAnimatedReaction,
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
+  withTiming,
   type SharedValue,
 } from "react-native-reanimated";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
@@ -18,11 +21,13 @@ import {HelpButton} from "../../components/HelpButton";
 import {PressableScale} from "../../components/PressableScale";
 import {PrimaryButton} from "../../components/PrimaryButton";
 import {RecordCard} from "../../components/RecordCard";
+import {EmptyRecords} from "../../features/records/EmptyRecords";
 import {groupRecords, type RecordSection} from "../../features/records/groupRecords";
 import {useRecordSummaries} from "../../features/records/hooks";
 import type {RecordSummary} from "../../features/records/types";
 import {colors} from "../../theme/colors";
 import {elevation} from "../../theme/elevation";
+import {durations, easings, enterDelays} from "../../theme/motion";
 import {radius, spacing} from "../../theme/spacing";
 import {typography} from "../../theme/typography";
 
@@ -35,6 +40,30 @@ const CONTENT_TOP = spacing.sm; // espaço entre a barra e a saudação
 const WASH_HEIGHT = 240; // altura da luz lavanda do topo, além da barra de status. Termina antes do primeiro título de seção.
 
 const todayFormatter = new Intl.DateTimeFormat("pt-BR", {weekday: "long", day: "numeric", month: "long"});
+
+// Entrada da saudação quando o app abre: liga a tela de carregamento à tela inicial sem um corte seco.
+// O título lidera (sobe 12), o subtítulo e o botão vêm logo atrás e sobem menos. Os cartões não entram:
+// a lista já está lá, porque uma entrada por tela basta.
+// Com "Reduzir movimento", nada se desloca: sobra só o fade, que não é movimento.
+function useRiseIn(enabled: boolean, distance: number, delay: number) {
+  const reduceMotion = useReducedMotion();
+  const progress = useSharedValue(enabled ? 0 : 1);
+
+  useEffect(() => {
+    if (enabled) {
+      const timing = withTiming(1, {duration: durations.enter, easing: easings.easeOut, reduceMotion: ReduceMotion.Never});
+      progress.set(withDelay(delay, timing, ReduceMotion.Never));
+    }
+  }, [enabled, delay, progress]);
+
+  return useAnimatedStyle(() => ({
+    opacity: progress.get(),
+    transform: [{translateY: reduceMotion ? 0 : (1 - progress.get()) * distance}],
+  }));
+}
+
+// A entrada toca só uma vez por abertura do app, não toda vez que a aba volta a aparecer.
+let hasPlayedEntrance = false;
 
 export default function RecordsScreen() {
   const insets = useSafeAreaInsets();
@@ -199,16 +228,25 @@ type HeroProps = {
 
 // Saudação pelo horário + a pergunta, e o botão principal.
 function Hero({onTitleLayout, onCtaLayout}: HeroProps) {
+  // Decide uma vez, no primeiro render, se esta montagem toca a entrada.
+  const [animate] = useState(() => !hasPlayedEntrance);
+  useEffect(() => {
+    hasPlayedEntrance = true;
+  }, []);
+  const titleStyle = useRiseIn(animate, 12, enterDelays.title);
+  const subtitleStyle = useRiseIn(animate, 8, enterDelays.subtitle);
+  const ctaStyle = useRiseIn(animate, 6, enterDelays.cta);
+
   return (
     <View style={styles.hero}>
-      <Text style={styles.greeting} accessibilityRole="header" onLayout={onTitleLayout}>
+      <Animated.Text style={[styles.greeting, titleStyle]} accessibilityRole="header" onLayout={onTitleLayout}>
         <Text style={styles.greetingAccent}>{greetingFor(new Date())}</Text>
         {"\n"}Como você está hoje?
-      </Text>
-      <Text style={styles.subtitle}>Registrar um pensamento ajuda a olhar para ele com mais calma.</Text>
-      <View style={styles.cta} onLayout={onCtaLayout}>
+      </Animated.Text>
+      <Animated.Text style={[styles.subtitle, subtitleStyle]}>Registrar um pensamento ajuda a olhar para ele com mais calma.</Animated.Text>
+      <Animated.View style={[styles.cta, ctaStyle]} onLayout={onCtaLayout}>
         <PrimaryButton title="Novo registro" icon="add" onPress={() => router.push("/record/new")} />
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -246,20 +284,6 @@ function SectionFooter() {
 
 function Separator() {
   return <View style={styles.separator} />;
-}
-
-function EmptyRecords() {
-  return (
-    <View style={styles.empty}>
-      <View style={styles.emptyIcon}>
-        <Ionicons name="leaf-outline" size={32} color={colors.secondaryDark} />
-      </View>
-      <Text style={styles.emptyTitle}>Nenhum registro ainda</Text>
-      <Text style={styles.emptyText}>
-        Quando algo mexer com você, toque em &quot;Novo registro&quot;. Dá para começar com duas linhas e terminar depois, com calma.
-      </Text>
-    </View>
-  );
 }
 
 function LoadError() {
@@ -395,15 +419,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingVertical: spacing.xl,
     paddingHorizontal: spacing.lg,
-  },
-  emptyIcon: {
-    width: 64,
-    height: 64,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing.sm,
-    borderRadius: radius.full,
-    backgroundColor: colors.secondarySoft,
   },
   emptyTitle: {
     color: colors.text,
