@@ -13,6 +13,7 @@ type IntensityMeterProps = {
 // A assinatura visual do app: quanto a emoção pesava antes do registro e quanto ficou depois.
 // A barra clara vai até o "antes" e a forte até o "depois": a parte clara que sobra é o quanto baixou.
 // Se a intensidade subiu, a barra forte fica coral. Não é "errado", só mostra o que aconteceu.
+// Nesse caso a barra forte cobre a clara, então um corte fino marca onde estava o "antes".
 // É um dado para ler, então fica parado: nada de animação aqui.
 // O leitor de tela não lê o medidor: o cartão já descreve a emoção numa frase.
 export function IntensityMeter({emotion, before, after}: IntensityMeterProps) {
@@ -33,6 +34,7 @@ export function IntensityMeter({emotion, before, after}: IntensityMeterProps) {
       <View style={styles.track}>
         <View style={[styles.bar, styles.barBefore, {width: `${before}%`}]} />
         <View style={[styles.bar, styles[`${trend}Bar`], {width: `${after}%`}]} />
+        {trend === "up" && before > 0 ? <View style={[styles.notch, {left: `${before}%`}]} /> : null}
       </View>
     </View>
   );
@@ -100,5 +102,13 @@ const styles = StyleSheet.create({
   },
   sameBar: {
     backgroundColor: colors.outline,
+  },
+  notch: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    width: 2,
+    marginLeft: -1,
+    backgroundColor: colors.surface,
   },
 });
